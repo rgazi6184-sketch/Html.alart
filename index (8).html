@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <title>Friendly Prank — Safe Popup Flood</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --gap:10px; --pad:12px 16px; --radius:12px; }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,Arial,Helvetica,sans-serif;
+      background:#0f172a; color:#e2e8f0; min-height:100dvh;
+      display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+    .wrap{
+      width:min(720px,100%); background:#111827; border:1px solid #1f2937;
+      border-radius:18px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,.35)
+    }
+    h1{margin:0 0 6px; font-size:24px}
+    .sub{opacity:.8; margin-bottom:16px}
+    .row{display:flex; flex-wrap:wrap; gap:12px; align-items:center}
+    input[type=number]{width:110px; padding:10px; border-radius:10px; border:1px solid #334155; background:#0b1220; color:#e2e8f0}
+    .btn{
+      appearance:none; border:0; border-radius:14px; padding:12px 18px;
+      font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.25)
+    }
+    .primary{background:#22c55e; color:#06270f}
+    .danger{background:#ef4444; color:#fff}
+    .ghost{background:#0b1220; color:#e2e8f0; border:1px solid #334155}
+    label{display:inline-flex; gap:8px; align-items:center; cursor:pointer; user-select:none}
+    .hint{font-size:13px; opacity:.7}
+    .meter{height:8px; background:#0b1220; border:1px solid #334155; border-radius:999px; overflow:hidden}
+    .bar{height:100%; width:0%; background:#22d3ee; transition:width .2s ease}
+    /* Toasts */
+    #toasts{
+      position:fixed; inset:auto 12px 12px auto; display:flex; flex-direction:column; gap:var(--gap); z-index:9999; max-height:80dvh; overflow:auto; pointer-events:none;
+    }
+    .toast{
+      background:#ef4444; color:#fff; padding:var(--pad); border-radius:var(--radius);
+      box-shadow:0 8px 20px rgba(0,0,0,.35); transform:translateY(10px); opacity:0;
+      transition:transform .25s ease, opacity .25s ease; pointer-events:auto;
+      max-width:min(360px,85vw); border:1px solid rgba(255,255,255,.12);
+      font-size:14px; line-height:1.35
+    }
+    .toast.show{transform:translateY(0); opacity:1}
+    .toast small{display:block; opacity:.85; margin-top:4px}
+    footer{margin-top:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap}
+    .kbd{font-family:ui-monospace,Menlo,Consolas,monospace; background:#0b1220; border:1px solid #334155; padding:2px 6px; border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>R.G😈 Friendly Prank — Popup Flood (Safe)</h1>
+    <div class="sub">বন্ধুদের সাথে শুধু মজা করার জন্য। ক্ষতিকারক কিছু নেই—যেকোনো সময় থামাতে পারবেন।</div>
+
+    <div class="row" style="margin-bottom:10px">
+      <label>প্রতি বারে কয়টা নোটিফিকেশন?
+        <input id="count" type="number" min="100" max="20000" step="100" value="100000" />
+      </label>
+      <label><input id="alertMode" type="checkbox" /> Alert Mode (ঝুঁকিপূর্ণ)</label>
+      <button id="start" class="btn primary">🔥 Prank Now</button>
+      <button id="stop" class="btn danger">🛑 STOP</button>
+      <button id="clear" class="btn ghost">🧹 Clear Screen</button>
+    </div>
+
+    <div class="meter" title="Auto stop after 60m">
+      <div id="bar" class="bar"></div>
+    </div>
+    <div class="hint" style="margin-top:8px">
+      টিপস: <span class="kbd">Esc</span> চাপলে তৎক্ষণাৎ থামবে • অটো-স্টপ: 60 মিনিট • Alert Mode চালু করলে মোবাইল স্লো হতে পারে
+    </div>
+
+    <footer>
+      <div class="hint">সেফটি: কোনো ডাটা নেয় না, কুকি লাগে না, পেজ ছাড়লেই সব বন্ধ।</div>
+      <div class="hint">ডিফল্ট লিমিট: 20000/বার (প্রয়োজনে ইনপুটে পরিবর্তন করুন)</div>
+    </footer>
+  </div>
+
+  <div id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    const toasts = document.getElementById('toasts');
+    const startBtn = document.getElementById('start');
+    const stopBtn  = document.getElementById('stop');
+    const clearBtn = document.getElementById('clear');
+    const countEl  = document.getElementById('count');
+    const alertModeEl = document.getElementById('alertMode');
+    const bar = document.getElementById('bar');
+
+    let timers = new Set();
+    let running = false;
+    let stopReq = false;
+
+    function mkToast(msg){
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `⚠️ <strong>${msg}</strong><small>Just for fun — not a real virus</small>`;
+      toasts.prepend(el);
+      // animate in
+      queueMicrotask(()=> el.classList.add('show'));
+      // auto remove
+      const t1 = setTimeout(()=> el.classList.remove('show'), 1600);
+      const t2 = setTimeout(()=> el.remove(), 2000);
+      timers.add(t1); timers.add(t2);
+    }
+
+    function clearTimers(){
+      timers.forEach(t=>clearTimeout(t));
+      timers.clear();
+    }
+
+    function clearToasts(){
+      [...toasts.children].forEach(el=>el.remove());
+    }
+
+    function startBurst(){
+      if(running) return;
+      stopReq = false;
+      running = true;
+      clearTimers();
+      bar.style.width = '0%';
+
+      const n = Math.max(100, Math.min(2000, Number(countEl.value) || 100000));
+      const useAlert = alertModeEl.checked;
+
+      const startTime = Date.now();
+      const autoStopMs = 100000;
+      const barTimer = setInterval(()=>{
+        const p = Math.min(1, (Date.now()-startTime)/autoStopMs);
+        bar.style.width = (p*100).toFixed(1)+'%';
+        if(p>=1){ stopAll(true); }
+      }, 100);
+      timers.add(barTimer);
+
+      if(useAlert){
+        // ⚠️ Blocking alerts — VERY spammy; may freeze mobile browsers.
+        // Do small async batches so user can STOP between batches.
+        let i = 1, batch = 50; // batch size
+        (function loop(){
+          if(stopReq) return stopAll();
+          for(let k=0;k<batch && i<=n;k++,i++){
+            alert(`⚠️ Virus Alert #${i} — (Prank Only)`);
+            if(stopReq) return stopAll();
+          }
+          if(i<=n) {
+            const t = setTimeout(loop, 10);
+            timers.add(t);
+          } else {
+            stopAll();
+          }
+        })();
+      } else {
+        // Toast flood — non-blocking & safer
+        const spacing = 5; // ms between creates
+        for(let i=1;i<=n;i++){
+          const t = setTimeout(()=>{
+            if(stopReq) return;
+            mkToast(`Virus Alert #${i}`);
+          }, i*spacing);
+          timers.add(t);
+        }
+        // stop automatically after last toast delay or 15s, whichever first
+        const endT = setTimeout(()=> stopAll(), Math.min(n*spacing+100000, 100000));
+        timers.add(endT);
+      }
+    }
+
+    function stopAll(fromAuto=false){
+      stopReq = true;
+      running = false;
+      clearTimers();
+      if(fromAuto){
+        mkToast('⏹️ Auto-stopped for safety');
+      }
+    }
+
+    // UI events
+    startBtn.addEventListener('click', startBurst);
+    stopBtn.addEventListener('click', ()=> stopAll(false));
+    clearBtn.addEventListener('click', ()=> { stopAll(false); clearToasts(); bar.style.width='0%'; });
+    window.addEventListener('keydown', (e)=>{ if(e.key==='Escape') stopAll(false); });
+
+    // Optional: start automatically once (comment out if you don’t want auto-start)
+    // startBurst();
+  </script>
+</body>
+</html>
+
+
